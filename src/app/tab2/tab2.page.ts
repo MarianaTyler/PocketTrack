@@ -1,10 +1,13 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { calendarOutline, receiptOutline, trashOutline, createOutline } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
 import { ExpenseRepository } from '../services/expense.repository';
+import { UiFeedbackService } from '../services/ui-feedback.service';
+import { SaveFeedbackService } from '../services/save-feedback.service';
+import { ConnectionService } from '../services/connection.service';
 import { CategoryRepository } from '../services/category.repository';
 import { StorageService } from '../services/storage.service';
 import { Category, Expense, NewExpense, PaymentMethod } from '../models';
@@ -17,7 +20,7 @@ type DateFilter = 'all' | 'week' | 'month' | '3months' | 'year';
   styleUrls: ['tab2.page.scss'],
   standalone: false,
 })
-export class Tab2Page implements OnInit {
+export class Tab2Page implements OnInit, OnDestroy {
 
   userName = '';
   expenses: Expense[] = [];   // lista completa (para los totales)
@@ -26,6 +29,10 @@ export class Tab2Page implements OnInit {
   totalExpenses = 0;
   monthExpenses = 0;
   pending = 0;
+
+  // ----- Estado de la petición GET -----
+  loading = false;                   // true mientras se consulta la API
+  loadError: string | null = null;   // aviso si no se pudo leer del servidor
 
   // ----- Filtros (persistentes) -----
   dateFilter: DateFilter = 'all';
@@ -51,13 +58,25 @@ export class Tab2Page implements OnInit {
   constructor(
     private auth: AuthService,
     private router: Router,
-    private repo: ExpenseRepository,
+    public repo: ExpenseRepository,       // public: la vista lee repo.pending() / lastSync()
     private categoryRepo: CategoryRepository,
     private storage: StorageService,
     private alertCtrl: AlertController,
+    private ui: UiFeedbackService,
+    private feedback: SaveFeedbackService,
+    public conn: ConnectionService,       // public: la vista lee conn.status()
     private cdr: ChangeDetectorRef,
   ) {
     addIcons({ calendarOutline, receiptOutline, trashOutline, createOutline });
+
+    // Al recuperar la conexión, se vuelve a consultar la API
+    this.stopReconnect = this.conn.onReconnect(() => void this.load());
+  }
+
+  private stopReconnect: () => void;
+
+  ngOnDestroy(): void {
+    this.stopReconnect();
   }
 
   ngOnInit(): void {
@@ -75,16 +94,42 @@ export class Tab2Page implements OnInit {
     this.userName = user?.['first_name'] || user?.email || 'Usuario';
     const userId = user?.id ?? 0;
 
-    this.categories = await this.categoryRepo.list();
-    this.catMap = new Map(this.categories.map((c) => [c.id, c.name]));
-
-    this.expenses = await this.repo.list(userId);
-    this.pending = await this.repo.pendingCount();
-
-    await this.loadFilter();  // restaura filtros guardados
-    this.applyFilter();       // aplica filtros a la lista mostrada
-    this.recompute();         // totales (sobre la lista completa)
+    this.loading = true;          // muestra la barra / spinner de carga
     this.cdr.detectChanges();
+
+    try {
+      this.categories = await this.categoryRepo.list();
+      this.catMap = new Map(this.categories.map((c) => [c.id, c.name]));
+
+      // GET /expenses.php?user_id=…  (con respaldo local si falla)
+      const result = await this.repo.listWithStatus(userId);
+      this.expenses = result.items;
+      this.loadError = result.error;
+      if (result.sync.errors.length) {
+        void this.ui.error(result.sync.errors.join(' · '));
+      }
+      this.pending = await this.repo.pendingCount();
+
+      await this.loadFilter();  // restaura filtros guardados
+      this.applyFilter();       // aplica filtros a la lista mostrada
+      this.recompute();         // totales (sobre la lista completa)
+    } catch {
+      this.loadError = 'No se pudieron cargar los gastos';
+    } finally {
+      this.loading = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  // Botón "Reintentar" del aviso de error
+  retry(): void {
+    void this.load();
+  }
+
+  // Deslizar hacia abajo para volver a consultar la API
+  async refresh(ev: CustomEvent): Promise<void> {
+    await this.load();
+    (ev.target as HTMLIonRefresherElement).complete();
   }
 
   // ---------- Filtros ----------
@@ -207,8 +252,18 @@ export class Tab2Page implements OnInit {
     this.editSaving = true;
     this.cdr.detectChanges();
     try {
-      await this.repo.update(this.editForm.id, changes);
-      this.editOpen = false;
+      // PATCH /expenses.php?id=…  con loading en pantalla
+      const sync = await this.ui.withLoading('Actualizando gasto...', () =>
+        this.repo.update(this.editForm.id, changes),
+      );
+      const ok = await this.ui.report(sync, 'Gasto actualizado');
+      if (ok) {
+        // Mismo sonido de confirmación que al agregar
+        void this.feedback.playSaved();
+        this.editOpen = false;
+      } else {
+        this.editMessage = sync.errors.join(' · ');
+      }
       await this.load();
     } catch {
       this.editMessage = 'No se pudo guardar el cambio';
@@ -232,7 +287,15 @@ export class Tab2Page implements OnInit {
   }
 
   private async doDelete(id: number): Promise<void> {
-    await this.repo.remove(id);
+    try {
+      // DELETE /expenses.php?id=…  con loading en pantalla
+      const sync = await this.ui.withLoading('Eliminando gasto...', () => this.repo.remove(id));
+      const ok = await this.ui.report(sync, 'Gasto eliminado');
+      // Sonido distinto para la eliminación
+      if (ok) void this.feedback.playDeleted();
+    } catch {
+      await this.ui.error('No se pudo eliminar el gasto');
+    }
     await this.load();
   }
 

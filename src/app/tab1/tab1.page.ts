@@ -1,7 +1,7 @@
 import { Component, ChangeDetectorRef } from '@angular/core';
 import { Router } from '@angular/router';
 import axios from 'axios';
-import { environment } from '../../environments/environment';
+import { ApiConfigService } from '../services/api-config.service';
 import { AuthService } from '../services/auth.service';
 import { NewUser } from '../models';
 
@@ -30,12 +30,15 @@ export class Tab1Page {
   error = '';
   loading = false;
 
-  private apiUrl = environment.apiUrl;
+  private get apiUrl(): string {
+    return this.apiConfig.getBaseUrl();
+  }
 
   constructor(
     private router: Router,
     private cdr: ChangeDetectorRef,
     private auth: AuthService,
+    private apiConfig: ApiConfigService,
   ) {}
 
   private isValidEmail(email: string): boolean {

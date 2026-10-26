@@ -1,0 +1,184 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-title>Tabla de gastos</ion-title>
+    <ion-buttons slot="end">
+      <ion-button class="new-btn" fill="solid" (click)="openNew()">
+        <ion-icon slot="start" name="add-outline"></ion-icon>
+        Nuevo
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  @if (loading() || repo.syncing()) {
+    <ion-progress-bar type="indeterminate"></ion-progress-bar>
+  }
+</ion-header>
+
+<ion-content class="table-content">
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content pullingText="Desliza para sincronizar" refreshingSpinner="crescent"></ion-refresher-content>
+  </ion-refresher>
+
+  <div class="page">
+    <!-- Indicador de estado de red / servidor / sincronización -->
+    <app-network-indicator (syncNow)="syncNow()"></app-network-indicator>
+
+    @if (repo.initialSource() === 'seed') {
+      <p class="seed-note">
+        <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+        <span>Datos iniciales cargados desde <code>expenses.sql</code>. Se actualizarán con MySQL al conectarse.</span>
+      </p>
+    }
+
+    @if (initError()) {
+      <div class="init-error">{{ initError() }}</div>
+    } @else {
+      <!-- Barra de herramientas: búsqueda + tamaño de página -->
+      <div class="tools">
+        <ion-input class="search" type="search" placeholder="Buscar descripción o nota"
+                   [clearInput]="true" (ionInput)="onSearch($any($event).detail.value)">
+          <ion-icon slot="start" name="search-outline" aria-hidden="true"></ion-icon>
+        </ion-input>
+        <ion-select class="size" interface="popover" label="Filas" label-placement="stacked"
+                    [value]="pageSize()" (ionChange)="setPageSize($event.detail.value)">
+          @for (s of pageSizes; track s) {
+            <ion-select-option [value]="s">{{ s }}</ion-select-option>
+          }
+        </ion-select>
+      </div>
+
+      <!-- Tabla -->
+      <div class="table-card">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th class="c-date">Fecha</th>
+                <th>Descripción</th>
+                <th class="c-cat">Categoría</th>
+                <th class="c-method">Método</th>
+                <th class="num">Monto</th>
+                <th class="c-actions"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of data()?.items ?? []; track r.id) {
+                <tr [class.pending]="r.pending">
+                  <td class="c-date">{{ r.date | date: 'dd/MM/yy' }}</td>
+                  <td class="desc">
+                    <span class="d-main">
+                      @if (r.pending) {
+                        <span class="pend-dot" title="Pendiente de sincronizar"></span>
+                      }
+                      {{ r.description }}
+                    </span>
+                    <small class="m-date">{{ r.date | date: 'dd/MM/yy' }} · {{ categoryName(r.category_id) }}</small>
+                    @if (r.note) { <small>{{ r.note }}</small> }
+                  </td>
+                  <td class="c-cat"><span class="chip">{{ categoryName(r.category_id) }}</span></td>
+                  <td class="c-method">{{ r.payment_method }}</td>
+                  <td class="num">{{ r.amount | currency: 'USD':'symbol':'1.2-2' }}</td>
+                  <td class="c-actions">
+                    <ion-button fill="clear" size="small" (click)="openEdit(r)" aria-label="Editar">
+                      <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+                    </ion-button>
+                    <ion-button fill="clear" size="small" color="danger" (click)="confirmDelete(r)" aria-label="Eliminar">
+                      <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+                    </ion-button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="empty">
+                    @if (loading()) { <ion-spinner name="crescent"></ion-spinner> }
+                    @else if (search()) { Sin resultados para "{{ search() }}" }
+                    @else { No hay gastos registrados }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Paginación -->
+        @if (data(); as d) {
+          <nav class="pager" aria-label="Paginación">
+            <span class="range">{{ rangeText() }}@if (d.total > 0) { · Total <strong>{{ d.totalAmount | currency: 'USD':'symbol':'1.2-2' }}</strong> }</span>
+            <div class="btns">
+              <ion-button fill="clear" size="small" [disabled]="d.page <= 1" (click)="goTo(1)" aria-label="Primera página">
+                <ion-icon slot="icon-only" name="play-skip-back-outline"></ion-icon>
+              </ion-button>
+              <ion-button fill="clear" size="small" [disabled]="d.page <= 1" (click)="goTo(d.page - 1)" aria-label="Anterior">
+                <ion-icon slot="icon-only" name="chevron-back-outline"></ion-icon>
+              </ion-button>
+              @for (p of pageButtons(); track $index) {
+                @if (p === '…') {
+                  <span class="gap">…</span>
+                } @else {
+                  <button type="button" class="num-btn" [class.active]="p === d.page"
+                          [attr.aria-current]="p === d.page ? 'page' : null" (click)="goTo(p)">{{ p }}</button>
+                }
+              }
+              <ion-button fill="clear" size="small" [disabled]="d.page >= d.totalPages" (click)="goTo(d.page + 1)" aria-label="Siguiente">
+                <ion-icon slot="icon-only" name="chevron-forward-outline"></ion-icon>
+              </ion-button>
+              <ion-button fill="clear" size="small" [disabled]="d.page >= d.totalPages" (click)="goTo(d.totalPages)" aria-label="Última página">
+                <ion-icon slot="icon-only" name="play-skip-forward-outline"></ion-icon>
+              </ion-button>
+            </div>
+          </nav>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Modal alta / edición -->
+  <ion-modal [isOpen]="formOpen()" (didDismiss)="formOpen.set(false)" [initialBreakpoint]="0.92" [breakpoints]="[0, 0.92]">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>{{ form.id == null ? 'Nuevo gasto' : 'Editar gasto' }}</ion-title>
+          <ion-buttons slot="end">
+            <ion-button (click)="formOpen.set(false)" aria-label="Cerrar">
+              <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+            </ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="ion-padding form-content">
+        <div class="form">
+          <ion-input label="Descripción" label-placement="stacked" fill="outline" maxlength="255"
+                     [(ngModel)]="form.description" placeholder="Ej. Súper de la semana"></ion-input>
+          <div class="row2">
+            <ion-input label="Monto" label-placement="stacked" fill="outline" type="number" inputmode="decimal"
+                       min="0" step="0.01" [(ngModel)]="form.amount" placeholder="0.00"></ion-input>
+            <ion-input label="Fecha" label-placement="stacked" fill="outline" type="date"
+                       [(ngModel)]="form.date"></ion-input>
+          </div>
+          <ion-select label="Categoría" label-placement="stacked" fill="outline" interface="popover"
+                      [(ngModel)]="form.category_id" placeholder="Selecciona">
+            @for (c of categories(); track c.id) {
+              <ion-select-option [value]="c.id">{{ c.name }}</ion-select-option>
+            }
+          </ion-select>
+          <ion-select label="Método de pago" label-placement="stacked" fill="outline" interface="popover"
+                      [(ngModel)]="form.payment_method">
+            @for (m of methods; track m) {
+              <ion-select-option [value]="m">{{ m }}</ion-select-option>
+            }
+          </ion-select>
+          <ion-textarea label="Nota (opcional)" label-placement="stacked" fill="outline" [autoGrow]="true"
+                        [(ngModel)]="form.note"></ion-textarea>
+
+          @if (formError()) {
+            <p class="form-error">{{ formError() }}</p>
+          }
+
+          <ion-button expand="block" (click)="save()" [disabled]="saving()">
+            @if (saving()) { <ion-spinner name="crescent"></ion-spinner> } @else { Guardar }
+          </ion-button>
+          <p class="hint">Se guarda primero en SQLite. Si no hay conexión, se enviará a MySQL automáticamente al reconectar.</p>
+        </div>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+</ion-content>

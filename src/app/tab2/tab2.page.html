@@ -5,9 +5,16 @@
       <ion-button class="logout-btn" fill="solid" (click)="logout()">Salir</ion-button>
     </ion-buttons>
   </ion-toolbar>
+  <!-- Barra de progreso mientras se consulta la API (GET) -->
+  <ion-progress-bar type="indeterminate" *ngIf="loading"></ion-progress-bar>
 </ion-header>
 
 <ion-content class="home-content">
+  <!-- Deslizar hacia abajo = volver a hacer el GET -->
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content pullingText="Desliza para actualizar" refreshingSpinner="crescent"></ion-refresher-content>
+  </ion-refresher>
+
   <div class="page">
 
     <div class="welcome">
@@ -25,8 +32,20 @@
       </div>
     </div>
 
-    <div class="sync-note" *ngIf="pending > 0">
-      {{ pending }} cambio(s) pendiente(s) de sincronizar
+    <!-- Aviso cuando la API no respondió y se muestra la copia local -->
+    <div class="load-error" *ngIf="loadError && !loading">
+      <span>{{ loadError }}</span>
+      <ion-button fill="clear" size="small" (click)="retry()">Reintentar</ion-button>
+    </div>
+
+    <!-- Estado de conexión y sincronización (siempre visible) -->
+    <div class="sync-status" [class.off]="conn.status() === 'offline'">
+      <span class="dot"></span>
+      <strong>{{ conn.status() === 'offline' ? 'Sin conexión' : 'En línea' }}</strong>
+      <span class="pend" [class.has]="repo.pending() > 0">
+        {{ repo.pending() > 0 ? repo.pending() + ' pendiente(s)' : 'Todo sincronizado' }}
+      </span>
+      <span class="last" *ngIf="repo.lastSync() as ls">Últ. sync {{ ls | date:'HH:mm' }}</span>
     </div>
 
     <div class="recent">
@@ -58,6 +77,12 @@
         <ion-button fill="clear" size="small" class="clear-filters" (click)="clearFilters()">Limpiar filtros</ion-button>
       </div>
 
+      <!-- Spinner mientras llega la primera respuesta del GET -->
+      <div class="loading-state" *ngIf="loading && !expenses.length">
+        <ion-spinner name="crescent"></ion-spinner>
+        <p>Cargando gastos...</p>
+      </div>
+
       <div class="expense-list" *ngIf="filtered.length; else emptyState">
         <div class="expense-item" *ngFor="let e of filtered">
           <div class="emoji-badge">{{ emojiFor(e.category_id) }}</div>
@@ -76,7 +101,7 @@
       </div>
 
       <ng-template #emptyState>
-        <div class="empty">
+        <div class="empty" *ngIf="!loading">
           <ion-icon name="receipt-outline"></ion-icon>
           <p>{{ expenses.length ? 'No hay gastos con estos filtros' : 'Aún no tienes gastos registrados' }}</p>
         </div>

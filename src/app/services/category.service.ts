@@ -4,8 +4,7 @@
 //  selector de categorías del formulario de gastos.
 // ============================================================
 import { Injectable } from '@angular/core';
-import axios, { AxiosInstance } from 'axios';
-import { environment } from '../../environments/environment';
+import { ApiClientService } from './api-client.service';
 import { ApiResponse, Category } from '../models';
 
 @Injectable({
@@ -13,14 +12,11 @@ import { ApiResponse, Category } from '../models';
 })
 export class CategoryService {
 
-  private api: AxiosInstance = axios.create({
-    baseURL: environment.apiUrl,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  constructor(private client: ApiClientService) {}
 
   // GET -> todas las categorías (globales, incluida "Personalizada")
   async getCategories(): Promise<Category[]> {
-    const res = await this.api.get<ApiResponse<Category[]>>('/categories.php');
+    const res = await this.client.http.get<ApiResponse<Category[]>>('/categories.php');
     return res.data.data ?? [];
   }
 }

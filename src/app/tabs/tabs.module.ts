@@ -21,9 +21,24 @@ const routes: Routes = [
         loadChildren: () => import('../tab2/tab2.module').then((m) => m.Tab2PageModule),
       },
       {
+        path: 'dashboard',
+        canActivate: [AuthGuard],
+        loadChildren: () => import('../dashboard/dashboard.module').then((m) => m.DashboardPageModule),
+      },
+      {
+        path: 'tabla',
+        canActivate: [AuthGuard],
+        loadChildren: () => import('../expenses-table/expenses-table.module').then((m) => m.ExpensesTablePageModule),
+      },
+      {
         path: 'tab3',
         canActivate: [AuthGuard],
         loadChildren: () => import('../tab3/tab3.module').then((m) => m.Tab3PageModule),
+      },
+      {
+        path: 'editor',
+        canActivate: [AuthGuard],
+        loadChildren: () => import('../photo-editor/photo-editor.module').then((m) => m.PhotoEditorPageModule),
       },
       {
         path: 'profile',

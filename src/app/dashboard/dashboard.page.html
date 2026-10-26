@@ -1,0 +1,73 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-title>Dashboard</ion-title>
+    <ion-buttons slot="end">
+      <ion-button class="logout-btn" fill="solid" (click)="logout()">Salir</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="dash-content">
+  <div class="page">
+
+    <!-- 1) Barras: gastos por categoría -->
+    <div class="chart-card">
+      <div class="card-head">
+        <h2>Gastos por categoría</h2>
+        <div class="filters">
+          <ion-select class="sel" interface="popover" [(ngModel)]="yearCat" (ionChange)="onCatChange()">
+            <ion-select-option *ngFor="let y of availableYears" [value]="y">{{ y }}</ion-select-option>
+          </ion-select>
+          <ion-select class="sel" interface="popover" [(ngModel)]="monthCat" (ionChange)="onCatChange()">
+            <ion-select-option *ngFor="let mo of monthOptions" [value]="mo.v">{{ mo.n }}</ion-select-option>
+          </ion-select>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas #barCanvas (pointerdown)="onDown($event, 'bar')"></canvas>
+        <div class="empty" *ngIf="!hasBars">Sin datos</div>
+      </div>
+    </div>
+
+    <!-- 2) Pastel: método más usado -->
+    <div class="chart-card">
+      <div class="card-head">
+        <h2>Método más usado</h2>
+        <div class="filters">
+          <ion-select class="sel" interface="popover" [(ngModel)]="yearPay" (ionChange)="onPayChange()">
+            <ion-select-option *ngFor="let y of availableYears" [value]="y">{{ y }}</ion-select-option>
+          </ion-select>
+          <ion-select class="sel" interface="popover" [(ngModel)]="monthPay" (ionChange)="onPayChange()">
+            <ion-select-option *ngFor="let mo of monthOptions" [value]="mo.v">{{ mo.n }}</ion-select-option>
+          </ion-select>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas #pieCanvas (pointerdown)="onDown($event, 'pie')"></canvas>
+        <div class="empty" *ngIf="!hasPie">Sin datos</div>
+      </div>
+    </div>
+
+    <!-- 3) Línea: gasto por mes (o por día si eliges un mes) -->
+    <div class="chart-card">
+      <div class="card-head">
+        <h2>{{ lineTitle }}</h2>
+        <div class="filters">
+          <ion-select class="sel" interface="popover" [(ngModel)]="yearLine" (ionChange)="onLineChange()">
+            <ion-select-option *ngFor="let y of availableYears" [value]="y">{{ y }}</ion-select-option>
+          </ion-select>
+          <ion-select class="sel" interface="popover" [(ngModel)]="monthLine" (ionChange)="onLineChange()">
+            <ion-select-option *ngFor="let mo of monthOptions" [value]="mo.v">{{ mo.n }}</ion-select-option>
+          </ion-select>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas #lineCanvas (pointerdown)="onDown($event, 'line')"></canvas>
+        <div class="empty" *ngIf="!hasLine">Sin datos</div>
+      </div>
+    </div>
+
+    <p class="hint">Arrastra sobre cada gráfica para girarla. Elige año y mes y se actualizan al instante.</p>
+
+  </div>
+</ion-content>

@@ -1,0 +1,71 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-title>Editor de fotos</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="editor-content">
+  <div class="page">
+
+    <!-- Tarjeta principal: tomar foto -->
+    <div class="form-card">
+      <div class="hero">
+        <div class="hero-icon">
+          <ion-icon name="color-wand-outline"></ion-icon>
+        </div>
+        <div>
+          <h2>Captura y edita</h2>
+          <p>Toma una foto, recórtala, aplica filtros, texto o stickers y guárdala en tu dispositivo.</p>
+        </div>
+      </div>
+
+      <div class="banner err" *ngIf="errorMsg()">{{ errorMsg() }}</div>
+
+      <ion-button expand="block" class="save-btn" (click)="takeAndEdit()" [disabled]="busy()">
+        <ion-icon slot="start" name="camera-outline"></ion-icon>
+        {{ busy() ? 'Editando...' : 'Tomar foto y editar' }}
+      </ion-button>
+    </div>
+
+    <!-- Último guardado -->
+    <div class="form-card" *ngIf="lastSaved() as saved">
+      <div class="section-title">Última imagen guardada</div>
+      <img class="preview" [src]="saved.webviewPath" alt="Imagen editada" />
+      <div class="path-box">
+        <ion-icon name="folder-open-outline"></ion-icon>
+        <div>
+          <span class="path-label">Ruta local</span>
+          <code>{{ saved.uri }}</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- Galería de ediciones -->
+    <div class="form-card">
+      <div class="section-title">
+        <ion-icon name="images-outline"></ion-icon>
+        Mis ediciones ({{ photos().length }})
+      </div>
+
+      <p class="empty" *ngIf="photos().length === 0">Aún no has guardado imágenes editadas.</p>
+
+      <div class="grid" *ngIf="photos().length > 0">
+        <div class="tile" *ngFor="let p of photos()">
+          <img [src]="p.webviewPath" [alt]="p.fileName" (click)="editAgain(p)" />
+          <div class="tile-info">
+            <span class="tile-date">{{ formatDate(p.createdAt) }}</span>
+            <div class="tile-actions">
+              <button type="button" class="icon-btn" (click)="editAgain(p)" aria-label="Editar de nuevo">
+                <ion-icon name="create-outline"></ion-icon>
+              </button>
+              <button type="button" class="icon-btn danger" (click)="confirmDelete(p)" aria-label="Eliminar">
+                <ion-icon name="trash-outline"></ion-icon>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</ion-content>

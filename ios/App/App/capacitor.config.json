@@ -1,14 +1,19 @@
 {
 	"appId": "io.ionic.demo.pg.cap.ng",
-	"appName": "Photo Gallery Cap Ng",
+	"appName": "PocketTracker",
 	"npmClient": "npm",
 	"webDir": "www",
+	"server": {
+		"androidScheme": "http"
+	},
 	"packageClassList": [
+		"BluetoothLe",
 		"AppPlugin",
 		"CAPCameraPlugin",
 		"FilesystemPlugin",
 		"HapticsPlugin",
 		"KeyboardPlugin",
+		"CAPNetworkPlugin",
 		"PreferencesPlugin",
 		"SplashScreenPlugin",
 		"StatusBarPlugin"

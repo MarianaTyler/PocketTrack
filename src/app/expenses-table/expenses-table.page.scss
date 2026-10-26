@@ -1,0 +1,104 @@
+.table-content { --background: #eef1f6; }
+.page { max-width: 960px; margin: 0 auto; padding: 14px 14px 28px; display: flex; flex-direction: column; gap: 12px; }
+
+.new-btn {
+  --background: #ffffff;
+  --background-activated: #f0f0f0;
+  --color: #27ae60;
+  --border-radius: 8px;
+  --box-shadow: none;
+  font-weight: 700;
+}
+
+.seed-note {
+  margin: 0; display: flex; gap: 6px; align-items: flex-start; line-height: 1.4;
+  font-size: 12px; color: #5d6d7e;
+  ion-icon { flex: none; margin-top: 2px; }
+  code { background: #fff; padding: 1px 5px; border-radius: 4px; }
+}
+
+.init-error {
+  background: #fdecea; color: #c0392b; border-radius: 12px; padding: 14px; font-weight: 600;
+}
+
+/* ---- Herramientas ---- */
+.tools { display: flex; gap: 10px; align-items: flex-end; }
+.tools .search {
+  flex: 1;
+  --background: #fff; --border-radius: 12px; --padding-start: 10px;
+  background: #fff; border-radius: 12px; min-height: 44px;
+  ion-icon { color: #95a5a6; margin-right: 6px; }
+}
+.tools .size { width: 84px; background: #fff; border-radius: 12px; padding: 0 10px; min-height: 44px; }
+
+/* ---- Tabla ---- */
+.table-card {
+  background: #fff; border-radius: 16px; overflow: hidden;
+  box-shadow: 0 2px 10px rgba(31, 45, 61, 0.07);
+}
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; color: #1f2d3d; }
+thead th {
+  position: sticky; top: 0; z-index: 1;
+  background: #f7f9fb; color: #7f8c8d; font-size: 12px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .03em; text-align: left;
+  padding: 10px 12px; border-bottom: 1px solid #e5e8ec; white-space: nowrap;
+}
+tbody td { padding: 8px 12px; border-bottom: 1px solid #f0f2f5; vertical-align: middle; }
+tbody tr:hover { background: #fafbfc; }
+tbody tr.pending { background: #fffaf0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
+.c-date { white-space: nowrap; color: #5d6d7e; font-variant-numeric: tabular-nums; }
+.c-method { text-transform: capitalize; color: #5d6d7e; }
+.c-actions { white-space: nowrap; text-align: right; width: 1%; padding-right: 4px; }
+.c-actions ion-button { margin: 0; --padding-start: 6px; --padding-end: 6px; }
+
+.desc { min-width: 140px; }
+.desc .d-main { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.desc small { display: block; color: #95a5a6; font-size: 12px; margin-top: 2px; }
+.pend-dot { width: 8px; height: 8px; border-radius: 50%; background: #f39c12; flex: none; }
+
+.chip {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  background: #eaf7f0; color: #1e8f4e; font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+
+.empty { text-align: center; color: #95a5a6; padding: 32px 12px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---- Paginación ---- */
+.pager {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  padding: 8px 10px; border-top: 1px solid #f0f2f5;
+}
+.pager .range { font-size: 13px; color: #7f8c8d; font-variant-numeric: tabular-nums; }
+.pager .range strong { color: #1f2d3d; }
+.pager .btns { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.pager ion-button { margin: 0; --color: #27ae60; }
+.pager .gap { padding: 0 4px; color: #95a5a6; }
+.num-btn {
+  min-width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent;
+  color: #1f2d3d; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+  &:hover { background: #eaf7f0; }
+  &.active { background: #27ae60; color: #fff; }
+  &:focus-visible { outline: 2px solid #27ae60; outline-offset: 2px; }
+}
+
+/* En pantallas angostas se ocultan columnas secundarias */
+.desc small.m-date { display: none; }
+
+@media (max-width: 560px) {
+  .c-method, .c-cat, .c-date { display: none; }
+  .desc small.m-date { display: block; }
+  tbody td { padding: 8px 8px; }
+  thead th { padding: 10px 8px; }
+  .pager { justify-content: center; }
+}
+
+/* ---- Modal ---- */
+.form { display: flex; flex-direction: column; gap: 14px; max-width: 520px; margin: 0 auto; }
+.form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-error { margin: 0; color: #c0392b; font-weight: 600; font-size: 14px; }
+.hint { margin: 0; font-size: 12px; color: #7f8c8d; text-align: center; }

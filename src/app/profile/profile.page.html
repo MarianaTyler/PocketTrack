@@ -18,6 +18,45 @@
         {{ message }}
       </div>
 
+      <!-- Foto de perfil (se guarda en el dispositivo) -->
+      <div class="photo-section">
+        <div class="avatar" (click)="changePhoto()">
+          <img *ngIf="photoDataUrl" [src]="photoDataUrl" alt="Foto de perfil" />
+          <ion-icon *ngIf="!photoDataUrl" name="camera-outline"></ion-icon>
+        </div>
+        <div class="photo-actions">
+          <ion-button fill="solid" color="primary" size="small" (click)="changePhoto()" [disabled]="photoLoading">
+            {{ photoLoading ? 'Cargando...' : (photoDataUrl ? 'Cambiar foto' : 'Agregar foto') }}
+          </ion-button>
+          <ion-button *ngIf="photoDataUrl" fill="clear" size="small" color="danger" (click)="removePhoto()">
+            Quitar
+          </ion-button>
+        </div>
+      </div>
+
+      <!-- Detalles de imagen (metadata EXIF, desplegable) -->
+      <div class="exif" *ngIf="photoDataUrl">
+        <button type="button" class="exif-toggle" (click)="showExif = !showExif">
+          <span>Detalles de imagen</span>
+          <ion-icon [name]="showExif ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
+        </button>
+        <div class="exif-box" *ngIf="showExif">
+          <div class="exif-row" *ngFor="let m of exif">
+            <span class="exif-k">{{ m.label }}</span>
+            <span class="exif-v">{{ m.value }}</span>
+          </div>
+          <div class="exif-empty" *ngIf="!exif.length">Esta imagen no contiene metadatos EXIF.</div>
+
+          <!-- Botón para compartir la metadata por Bluetooth
+               (aparece debajo de toda la metadata, ya desplegada) -->
+          <ion-button expand="block" fill="solid" color="primary"
+                      class="ble-open-btn" (click)="openBle()">
+            <ion-icon slot="start" name="bluetooth-outline"></ion-icon>
+            Compartir metadata por Bluetooth
+          </ion-button>
+        </div>
+      </div>
+
       <div class="field">
         <span class="field-label">Nombre</span>
         <ion-input class="pt-input" [(ngModel)]="form.first_name" name="first_name"></ion-input>
@@ -61,3 +100,106 @@
     </div>
   </div>
 </ion-content>
+
+<!-- ============================================================
+     MODAL: Compartir metadata por Bluetooth (BLE)
+     - Enviar  (celular A): busca, lista y envía al periférico.
+     - Recibir (celular B): pide permiso, espera y muestra.
+     ============================================================ -->
+<ion-modal [isOpen]="bleOpen" (didDismiss)="closeBle()">
+  <ng-template>
+    <ion-header class="ion-no-border">
+      <ion-toolbar color="primary">
+        <ion-title>Compartir metadata</ion-title>
+        <ion-buttons slot="end">
+          <ion-button (click)="closeBle()">
+            <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+          </ion-button>
+        </ion-buttons>
+      </ion-toolbar>
+    </ion-header>
+
+    <ion-content class="ble-content">
+      <div class="ble-wrap">
+
+        <!-- Selector de modo -->
+        <ion-segment [(ngModel)]="bleMode" (ionChange)="onBleModeChange()" class="ble-segment">
+          <ion-segment-button value="send">
+            <ion-icon name="send-outline"></ion-icon>
+            <ion-label>Enviar (A)</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="receive">
+            <ion-icon name="radio-outline"></ion-icon>
+            <ion-label>Recibir (B)</ion-label>
+          </ion-segment-button>
+        </ion-segment>
+
+        <!-- ===================== ENVIAR (Celular A) ===================== -->
+        <div *ngIf="bleMode === 'send'" class="ble-panel">
+          <p class="ble-hint">
+            Este dispositivo (A) buscará un celular en modo <strong>Recibir</strong> y le
+            enviará la metadata de tu imagen por Bluetooth.
+          </p>
+
+          <ion-button expand="block" color="primary" (click)="bleScan()" [disabled]="bleBusy">
+            <ion-icon slot="start" name="search-outline"></ion-icon>
+            {{ bleBusy ? 'Buscando...' : 'Buscar dispositivos' }}
+          </ion-button>
+
+          <div class="ble-devices" *ngIf="foundDevices.length">
+            <div class="ble-devices-title">Dispositivos encontrados</div>
+            <button type="button" class="ble-device"
+                    *ngFor="let d of foundDevices"
+                    (click)="bleSendTo(d)" [disabled]="bleBusy">
+              <ion-icon name="phone-portrait-outline"></ion-icon>
+              <span class="ble-device-name">{{ d.name }}</span>
+              <ion-icon class="ble-device-send" name="send-outline"></ion-icon>
+            </button>
+          </div>
+        </div>
+
+        <!-- ===================== RECIBIR (Celular B) ===================== -->
+        <div *ngIf="bleMode === 'receive'" class="ble-panel">
+          <p class="ble-hint">
+            Este dispositivo (B) pedirá permiso y quedará a la espera. Al aceptar y recibir,
+            se mostrará aquí la metadata enviada desde el otro celular.
+          </p>
+
+          <ion-button expand="block" color="primary" (click)="bleReceive()" [disabled]="bleBusy">
+            <ion-icon slot="start" name="radio-outline"></ion-icon>
+            {{ bleBusy ? 'Esperando conexión...' : 'Esperar y recibir' }}
+          </ion-button>
+
+          <!-- Metadata recibida -->
+          <div class="ble-received" *ngIf="receivedMeta">
+            <div class="ble-received-head">
+              <ion-icon name="checkmark-circle-outline"></ion-icon>
+              <div>
+                <div class="ble-received-title">Metadata recibida</div>
+                <div class="ble-received-sub">
+                  De {{ receivedMeta.from }} · {{ receivedMeta.when }}
+                </div>
+              </div>
+            </div>
+            <div class="exif-box">
+              <div class="exif-row" *ngFor="let m of receivedMeta.rows">
+                <span class="exif-k">{{ m.label }}</span>
+                <span class="exif-v">{{ m.value }}</span>
+              </div>
+              <div class="exif-empty" *ngIf="!receivedMeta.rows.length">
+                No se recibieron campos de metadata.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bitácora de estado (compartida por ambos modos) -->
+        <div class="ble-logbox" *ngIf="bleLog.length">
+          <div class="ble-logbox-title">Estado</div>
+          <div class="ble-log" *ngFor="let l of bleLog">{{ l }}</div>
+        </div>
+
+      </div>
+    </ion-content>
+  </ng-template>
+</ion-modal>

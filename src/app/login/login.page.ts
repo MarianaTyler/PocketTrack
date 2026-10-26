@@ -2,6 +2,7 @@ import { Component, ChangeDetectorRef } from '@angular/core';
 import { Router } from '@angular/router';
 import axios from 'axios';
 import { AuthService } from '../services/auth.service';
+import { ApiConfigService } from '../services/api-config.service';
 
 @Component({
   selector: 'app-login',
@@ -16,13 +17,22 @@ export class LoginPage {
   error = '';
   loading = false;
 
-  private apiUrl = 'http://localhost:8080/login-api';
+  // IP del servidor (se muestra en un campo del login y persiste)
+  serverIp = '';
+
+  // URL base ACTUAL de la API (dinámica)
+  private get apiUrl(): string {
+    return this.apiConfig.getBaseUrl();
+  }
 
   constructor(
     private router: Router,
     private cdr: ChangeDetectorRef,
-    private auth: AuthService
-  ) {}
+    private auth: AuthService,
+    private apiConfig: ApiConfigService
+  ) {
+    this.serverIp = this.apiConfig.getHost();
+  }
 
   async login(): Promise<void> {
     this.error = '';
@@ -30,6 +40,11 @@ export class LoginPage {
     if (!this.email || !this.password) {
       this.error = 'Completa email y contraseña';
       return;
+    }
+
+    // Guarda la IP escrita para que TODA la app la use (persiste)
+    if (this.serverIp.trim()) {
+      this.apiConfig.setBaseUrl(this.serverIp.trim());
     }
 
     this.loading = true;

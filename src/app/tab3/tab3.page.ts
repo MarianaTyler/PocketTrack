@@ -3,6 +3,8 @@ import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { ExpenseRepository } from '../services/expense.repository';
 import { CategoryRepository } from '../services/category.repository';
+import { UiFeedbackService } from '../services/ui-feedback.service';
+import { SaveFeedbackService } from '../services/save-feedback.service';
 import { Category, NewExpense, PaymentMethod } from '../models';
 
 @Component({
@@ -33,6 +35,8 @@ export class Tab3Page implements OnInit {
     private router: Router,
     private expenseRepo: ExpenseRepository,
     private categoryRepo: CategoryRepository,
+    private ui: UiFeedbackService,
+    private saveFeedback: SaveFeedbackService,
     private cdr: ChangeDetectorRef,
   ) {}
 
@@ -83,10 +87,27 @@ export class Tab3Page implements OnInit {
     this.cdr.detectChanges();
 
     try {
-      await this.expenseRepo.add(payload); // guarda local + encola sincronización
-      this.message = 'Gasto guardado ✅';
-      this.messageType = 'success';
-      this.resetForm();
+      // POST /expenses.php  con loading en pantalla
+      // (guarda local + envía a la API; si no hay red, queda en cola)
+      const sync = await this.ui.withLoading('Guardando gasto...', () =>
+        this.expenseRepo.add(payload),
+      );
+
+      if (sync.errors.length) {
+        // La API rechazó el gasto (422 / 409 / 500): se muestra su mensaje
+        this.message = sync.errors.join(' · ');
+        this.messageType = 'error';
+        await this.ui.error(this.message);
+      } else {
+        this.message = sync.offline || sync.pending > 0
+          ? 'Sin conexión: el gasto se enviará al reconectar'
+          : 'Gasto guardado en el servidor ✅';
+        this.messageType = 'success';
+        // Sonido de caja registradora + vibración ligera (no se espera)
+        void this.saveFeedback.playSaved();
+        await this.ui.report(sync, 'Gasto guardado');
+        this.resetForm();
+      }
     } catch (err: any) {
       this.message = 'No se pudo guardar el gasto';
       this.messageType = 'error';
