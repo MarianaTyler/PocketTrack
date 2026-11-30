@@ -1,0 +1,5 @@
+leafmap>=0.60
+folium>=0.17
+pandas>=2.2
+flask>=3.0
+pymysql>=1.1

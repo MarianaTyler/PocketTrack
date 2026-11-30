@@ -33,3 +33,9 @@ npm-debug.log*
 
 # Stray Gradle cache (native build artifacts live under android/)
 /.gradle
+geo-map/.venv/
+geo-map/__pycache__/
+# Salida temporal de las pruebas de lógica
+pruebas/.out.mjs
+
+.venv/

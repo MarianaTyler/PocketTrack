@@ -1,0 +1,40 @@
+/* ---- Geocercas ---- */
+.inside-chip { display: flex; align-items: center; gap: 6px; background: #eaf7ef; color: #1e8449; border-radius: 10px; padding: 6px 10px; font-size: 12.5px; }
+.draw-bar { width: 100%; background: #1f2d3d; color: #fff; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.draw-info { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.draw-info .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 2px solid #fff; }
+.draw-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; }
+.draw-actions ion-button[fill="clear"] { --color: #fff; }
+.draw-actions .cancel-draw { --color: #cfd6dd; }
+.map-box.is-drawing { box-shadow: 0 0 0 3px #27ae60; }
+.flash { background: #eaf7ef; color: #1e8449; border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 600; width: 100%; box-sizing: border-box; }
+.gf-list { list-style: none; margin: 0; padding: 0; width: 100%; }
+.gf-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid #eef1f6; }
+.gf-list li.off .gf-main { opacity: .5; }
+.gf-main { display: flex; align-items: flex-start; gap: 10px; background: none; border: 0; padding: 0; text-align: left; flex: 1; min-width: 0; font: inherit; color: inherit; }
+.swatch { width: 18px; height: 18px; border-radius: 6px; flex: none; margin-top: 2px; }
+.gf-text { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
+.gf-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-text small { color: #8a949e; }
+.here { align-self: flex-start; margin-top: 3px; background: #eaf7ef; color: #1e8449; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 1px 6px; }
+.gf-actions { display: flex; flex-direction: column; align-items: flex-end; }
+.gf-actions ion-toggle { --track-background-checked: #27ae60; }
+
+.panel { --padding-start: 20px; --padding-end: 20px; --padding-top: 18px; }
+.panel h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: #1f2d3d; }
+.field-label { display: block; margin: 14px 0 6px; font-size: 13px; font-weight: 700; color: #56606b; }
+.pt-input { --background: #f1f3f7; --padding-start: 12px; border-radius: 10px; }
+.swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+.sw { aspect-ratio: 1; border-radius: 50%; border: 3px solid transparent; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px; padding: 0; }
+.sw.selected { border-color: #1f2d3d; }
+.preview { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.preview-shape { width: 120px; height: 64px; border: 3px solid; border-radius: 14px 30px 10px 24px; display: flex; align-items: center; justify-content: center; }
+.preview-label { background: #fff; border-radius: 8px; padding: 2px 7px; font-size: 11.5px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.2); max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-actions { display: flex; gap: 10px; margin-top: 18px; }
+.panel-actions ion-button { flex: 1; }
+
+/* ---- Reglas de contexto ---- */
+.rule-banner { background: #fdecea; }
+.rule-banner h2, .rule-banner h2 ion-icon { color: #c0392b; }
+.overlay.saver ion-icon { color: #e67e22; }
+.cache-note { font-style: italic; }

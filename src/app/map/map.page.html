@@ -1,0 +1,290 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="primary">
+    <ion-title>Mapa</ion-title>
+    <ion-buttons slot="end">
+      <ion-button class="logout-btn" fill="solid" (click)="logout()">Salir</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="map-content">
+  <div class="page">
+
+    <!-- Regla R2: modo sin conexión -->
+    <section class="card rule-banner" *ngIf="rules.isActive('R2')">
+      <h2><ion-icon name="cloud-offline-outline"></ion-icon> Modo sin conexión</h2>
+      <p class="muted">El mapa y la creación de geocercas se activan al recuperar la red.
+        "Cerca de ti" y "Estás dentro de" siguen funcionando con los datos del teléfono.</p>
+    </section>
+
+    <!-- ===== 1. Mi ubicación ===== -->
+    <section class="card">
+      <h2><ion-icon name="locate-outline"></ion-icon> Mi ubicación</h2>
+
+      <ng-container *ngIf="locState === 'idle'">
+        <p class="muted">Activa tu ubicación para ver tus coordenadas y los gastos que hiciste cerca.</p>
+        <ion-button size="small" (click)="locate()">
+          <ion-icon slot="start" name="locate-outline"></ion-icon>
+          Usar mi ubicación
+        </ion-button>
+      </ng-container>
+
+      <div class="row" *ngIf="locState === 'locating'">
+        <ion-spinner name="crescent"></ion-spinner>
+        <span class="muted">Obteniendo tu ubicación…</span>
+      </div>
+
+      <ng-container *ngIf="locState === 'ok' && fix">
+        <div class="coords">
+          <div><span class="k">Latitud</span><span class="v">{{ fix.latitude | number:'1.6-6' }}</span></div>
+          <div><span class="k">Longitud</span><span class="v">{{ fix.longitude | number:'1.6-6' }}</span></div>
+        </div>
+        <div class="meta">
+          <ion-icon name="location-outline"></ion-icon>
+          Precisión ±{{ fix.accuracy }} m · {{ fixAge() }}
+          <span class="chip-approx" *ngIf="fix.approximate">Aproximada</span>
+        </div>
+        <div class="inside-chip" *ngIf="insideNames.length">
+          <ion-icon name="enter-outline"></ion-icon>
+          Estás dentro de: <b>{{ insideNames.join(', ') }}</b>
+        </div>
+        <ion-button size="small" fill="clear" (click)="locate()">
+          <ion-icon slot="start" name="refresh-outline"></ion-icon>
+          Actualizar
+        </ion-button>
+      </ng-container>
+
+      <ng-container *ngIf="locState === 'error' && locError">
+        <div class="err">
+          <ion-icon name="warning-outline"></ion-icon>
+          <span>{{ locError.message }}</span>
+        </div>
+        <ion-button size="small" fill="outline" (click)="locate()">
+          <ion-icon slot="start" name="refresh-outline"></ion-icon>
+          Reintentar
+        </ion-button>
+      </ng-container>
+    </section>
+
+    <!-- ===== 2. Cerca de ti (funcionalidad basada en ubicación) ===== -->
+    <section class="card">
+      <h2><ion-icon name="location-outline"></ion-icon> Cerca de ti</h2>
+
+      <ion-segment class="pt-segment" [value]="radius" (ionChange)="setRadius(+($any($event).detail.value))">
+        <ion-segment-button *ngFor="let r of radii" [value]="r">
+          <ion-label>{{ formatDistance(r) }}</ion-label>
+        </ion-segment-button>
+      </ion-segment>
+
+      <p class="muted" *ngIf="!fix">Necesito tu ubicación para buscar gastos cercanos.</p>
+      <p class="muted" *ngIf="fix && withLocationCount === 0">
+        Aún no tienes gastos con ubicación. Guarda uno desde Agregar con la ubicación activada.
+      </p>
+
+      <ng-container *ngIf="fix && withLocationCount > 0">
+        <div class="summary">
+          <div><span class="big">{{ nearby.length }}</span><span class="k">gasto(s) a menos de {{ formatDistance(radius) }}</span></div>
+          <div><span class="big">{{ nearbyTotal | currency:'MXN':'symbol-narrow':'1.2-2' }}</span><span class="k">gastado en esta zona</span></div>
+        </div>
+        <ul class="near-list" *ngIf="nearby.length">
+          <li *ngFor="let n of nearby.slice(0, 5)">
+            <div>
+              <strong>{{ n.expense.description }}</strong>
+              <small>{{ n.category }} · {{ n.expense.date }}</small>
+            </div>
+            <div class="right">
+              <strong>{{ n.expense.amount | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>
+              <small>a {{ formatDistance(n.distance) }}</small>
+            </div>
+          </li>
+        </ul>
+        <p class="muted" *ngIf="!nearby.length">No hay gastos registrados dentro de este radio.</p>
+      </ng-container>
+    </section>
+
+    <!-- ===== 3. Mapa de gastos (leafmap) ===== -->
+    <section class="card map-card" #mapCard>
+      <div class="map-head">
+        <h2><ion-icon name="map-outline"></ion-icon> Mapa de gastos</h2>
+        <ion-button size="small" fill="clear" (click)="refreshMap()" [disabled]="mapState === 'checking'">
+          <ion-icon slot="icon-only" name="refresh-outline"></ion-icon>
+        </ion-button>
+      </div>
+
+      <!-- Barra del modo de dibujo (geocercas) -->
+      <div class="draw-bar" *ngIf="drawing">
+        <div class="draw-info">
+          <span class="dot" [style.background]="panel.color"></span>
+          <span *ngIf="draftNodes.length === 0">Toca el mapa para poner el primer nodo</span>
+          <span *ngIf="draftNodes.length > 0 && draftNodes.length < minNodes">
+            {{ draftNodes.length }} nodo(s) · faltan {{ minNodes - draftNodes.length }} para cerrar la valla
+          </span>
+          <span *ngIf="draftNodes.length >= minNodes">{{ draftNodes.length }} nodos · {{ area(draftNodes) }}</span>
+        </div>
+        <div class="draw-actions">
+          <ion-button size="small" fill="clear" (click)="undoNode()" [disabled]="!draftNodes.length">
+            <ion-icon slot="start" name="arrow-undo-outline"></ion-icon>Deshacer
+          </ion-button>
+          <ion-button size="small" fill="clear" color="medium" class="cancel-draw" (click)="cancelDrawing()">
+            <ion-icon slot="start" name="close-outline"></ion-icon>Cancelar
+          </ion-button>
+          <ion-button size="small" (click)="closeFence()" [disabled]="draftNodes.length < minNodes">
+            <ion-icon slot="start" name="checkmark-outline"></ion-icon>Cerrar valla
+          </ion-button>
+        </div>
+      </div>
+
+      <div class="map-box" [class.is-drawing]="drawing">
+        <iframe #mapFrame *ngIf="mapSrc" [src]="mapSrc" title="Mapa de gastos" (load)="onMapLoaded()"></iframe>
+
+        <div class="overlay" *ngIf="mapState === 'checking' || mapState === 'loading'">
+          <ion-spinner name="crescent"></ion-spinner>
+          <span>Cargando mapa…</span>
+        </div>
+
+        <!-- Regla R3: ahorro de datos -->
+        <div class="overlay saver" *ngIf="mapState === 'data-saver'">
+          <ion-icon name="cellular-outline"></ion-icon>
+          <span><b>Ahorro de datos</b><br>Estás usando datos móviles, así que el mapa no se cargó solo.</span>
+          <ion-button size="small" (click)="loadMapWithData()">Cargar mapa (usa datos)</ion-button>
+        </div>
+
+        <div class="overlay" *ngIf="mapState === 'offline'">
+          <ion-icon name="cloud-offline-outline"></ion-icon>
+          <span>Sin conexión. El mapa necesita internet; el resumen de arriba sí funciona sin red.</span>
+          <ion-button size="small" fill="outline" (click)="refreshMap()">Reintentar</ion-button>
+        </div>
+
+        <div class="overlay" *ngIf="mapState === 'down'">
+          <ion-icon name="warning-outline"></ion-icon>
+          <span>No responde el servicio del mapa en {{ mapUrlText }}. Revisa que <b>map_server.py</b> esté corriendo en la PC.</span>
+          <ion-button size="small" fill="outline" (click)="refreshMap()">Reintentar</ion-button>
+        </div>
+
+        <div class="overlay" *ngIf="mapState === 'db-down'">
+          <ion-icon name="warning-outline"></ion-icon>
+          <span>El servicio del mapa no puede conectarse a MySQL. Enciende MySQL en XAMPP.</span>
+          <ion-button size="small" fill="outline" (click)="refreshMap()">Reintentar</ion-button>
+        </div>
+      </div>
+      <p class="caption">Generado con leafmap (Python) · Toca un punto para ver el gasto</p>
+    </section>
+
+    <!-- ===== 4. Geocercas ===== -->
+    <section class="card">
+      <div class="map-head">
+        <h2><ion-icon name="shapes-outline"></ion-icon> Geocercas</h2>
+        <ion-button size="small" (click)="startDrawing()" [disabled]="!canDraw || drawing">
+          <ion-icon slot="start" name="add-outline"></ion-icon>
+          Nueva
+        </ion-button>
+      </div>
+
+      <p class="muted" *ngIf="!mapReady && !drawing && mapState !== 'checking' && mapState !== 'loading'">
+        Para crear geocercas el mapa debe estar cargado.
+      </p>
+      <p class="muted" *ngIf="drawing">
+        Toca el mapa para agregar los nodos de la valla. Con {{ minNodes }} o más puedes cerrarla.
+      </p>
+
+      <div class="flash" *ngIf="gfMessage">{{ gfMessage }}</div>
+      <p class="muted cache-note" *ngIf="gfFromCache">
+        Sin conexión: copia guardada en el teléfono (solo lectura).
+      </p>
+
+      <div class="row" *ngIf="gfState === 'loading'">
+        <ion-spinner name="crescent"></ion-spinner>
+        <span class="muted">Cargando geocercas…</span>
+      </div>
+
+      <ng-container *ngIf="gfState === 'error'">
+        <div class="err">
+          <ion-icon name="warning-outline"></ion-icon>
+          <span>{{ gfError }}</span>
+        </div>
+        <ion-button size="small" fill="outline" (click)="loadGeofences()">Reintentar</ion-button>
+      </ng-container>
+
+      <p class="muted" *ngIf="gfState === 'ready' && !geofences.length && !drawing">
+        Aún no tienes geocercas. Toca <b>Nueva</b> y marca en el mapa la zona que quieras vigilar
+        (tu escuela, tu colonia, el centro…).
+      </p>
+
+      <ul class="gf-list" *ngIf="gfState === 'ready' && geofences.length">
+        <li *ngFor="let g of geofences" [class.off]="!g.active">
+          <button class="gf-main" type="button" (click)="focusGeofence(g)" [attr.aria-label]="'Ver ' + g.name + ' en el mapa'">
+            <span class="swatch" [style.background]="g.color"></span>
+            <span class="gf-text">
+              <strong>{{ g.name }}</strong>
+              <small>{{ g.points.length }} nodos · {{ area(g.points) }}</small>
+              <small *ngIf="g.count >= 0">{{ g.count }} gasto(s) · {{ g.total | currency:'MXN':'symbol-narrow':'1.2-2' }}</small>
+              <span class="here" *ngIf="isInside(g)">Estás aquí</span>
+            </span>
+          </button>
+          <div class="gf-actions">
+            <ion-toggle [checked]="g.active" [disabled]="gfFromCache" (ionChange)="toggleGeofence(g, $any($event).detail.checked)"
+                        [attr.aria-label]="(g.active ? 'Ocultar ' : 'Mostrar ') + g.name"></ion-toggle>
+            <div *ngIf="!gfFromCache">
+              <ion-button size="small" fill="clear" (click)="editGeofence(g)" aria-label="Editar">
+                <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+              </ion-button>
+              <ion-button size="small" fill="clear" color="danger" (click)="deleteGeofence(g)" aria-label="Eliminar">
+                <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+              </ion-button>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+  </div>
+
+  <!-- ===== Panel de la geocerca: etiqueta y color ===== -->
+  <ion-modal [isOpen]="panelOpen" (ionModalDidDismiss)="onPanelDismiss()"
+             [initialBreakpoint]="0.7" [breakpoints]="[0, 0.7, 0.95]">
+    <ng-template>
+      <ion-content class="panel">
+        <h3>{{ panel.mode === 'create' ? 'Nueva geocerca' : 'Editar geocerca' }}</h3>
+        <p class="muted">
+          {{ panelPoints.length }} nodos · {{ area(panelPoints) }}
+          <span *ngIf="panel.mode === 'create'"> · desliza hacia abajo para seguir agregando nodos</span>
+        </p>
+
+        <label class="field-label" for="gf-name">Etiqueta</label>
+        <ion-input id="gf-name" class="pt-input" [(ngModel)]="panel.name" maxlength="60"
+                   placeholder="Ej. Escuela, Centro, Mi colonia" [counter]="true"></ion-input>
+
+        <span class="field-label">Color</span>
+        <div class="swatches" role="radiogroup" aria-label="Color de la geocerca">
+          <button *ngFor="let c of colors" type="button" class="sw" role="radio"
+                  [attr.aria-checked]="panel.color === c.value" [attr.aria-label]="c.label"
+                  [class.selected]="panel.color === c.value" [style.background]="c.value"
+                  (click)="pickColor(c.value)">
+            <ion-icon *ngIf="panel.color === c.value" name="checkmark-outline"></ion-icon>
+          </button>
+        </div>
+
+        <div class="preview">
+          <span class="preview-shape" [style.borderColor]="panel.color" [style.background]="panel.color + '2e'">
+            <span class="preview-label">{{ panel.name.trim() || 'Etiqueta' }}</span>
+          </span>
+          <small class="muted">Así se verá sobre el mapa</small>
+        </div>
+
+        <div class="err" *ngIf="panel.error">
+          <ion-icon name="warning-outline"></ion-icon><span>{{ panel.error }}</span>
+        </div>
+
+        <div class="panel-actions">
+          <ion-button fill="outline" color="medium" (click)="panel.mode === 'create' ? cancelDrawing() : onPanelDismiss()">
+            {{ panel.mode === 'create' ? 'Descartar' : 'Cancelar' }}
+          </ion-button>
+          <ion-button (click)="savePanel()" [disabled]="panel.saving">
+            <ion-spinner *ngIf="panel.saving" name="crescent"></ion-spinner>
+            <span *ngIf="!panel.saving">Guardar</span>
+          </ion-button>
+        </div>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+</ion-content>

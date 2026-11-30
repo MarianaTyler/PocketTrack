@@ -11,6 +11,7 @@ import { ConnectionService } from '../services/connection.service';
 import { CategoryRepository } from '../services/category.repository';
 import { StorageService } from '../services/storage.service';
 import { Category, Expense, NewExpense, PaymentMethod } from '../models';
+import { localDate, localMonth } from '../utils/date';
 
 type DateFilter = 'all' | 'week' | 'month' | '3months' | 'year';
 
@@ -168,7 +169,7 @@ export class Tab2Page implements OnInit, OnDestroy {
     else if (range === 'month') d.setMonth(d.getMonth() - 1);
     else if (range === '3months') d.setMonth(d.getMonth() - 3);
     else if (range === 'year') d.setFullYear(d.getFullYear() - 1);
-    return d.toISOString().slice(0, 10);
+    return localDate(d);
   }
 
   private async saveFilter(): Promise<void> {
@@ -187,9 +188,8 @@ export class Tab2Page implements OnInit, OnDestroy {
   }
 
   private recompute(): void {
-    const now = new Date().toISOString();
-    const year = now.slice(0, 4); // 'YYYY'
-    const ym = now.slice(0, 7);   // 'YYYY-MM'
+    const ym = localMonth();      // 'YYYY-MM' en hora local
+    const year = ym.slice(0, 4);  // 'YYYY'
     // "Gastos totales de este año": suma solo los gastos del año en curso
     this.totalExpenses = this.expenses
       .filter((e) => (e.date || '').slice(0, 4) === year)

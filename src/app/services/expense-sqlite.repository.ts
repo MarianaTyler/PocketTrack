@@ -433,7 +433,11 @@ export class ExpenseSqliteRepository {
   }
 
   private async refreshCounters(): Promise<number> {
-    const r = await this.db.queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM outbox');
+    // Solo los pendientes del usuario con sesión (antes contaba los de
+    // todos los usuarios que hubieran usado el teléfono)
+    const r = this.userId == null
+      ? await this.db.queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM outbox')
+      : await this.db.queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM outbox WHERE user_id = ?', [this.userId]);
     const n = Number(r?.n ?? 0);
     this.pending.set(n);
     if (this.lastSync() == null) this.lastSync.set(await this.db.getMeta('last_sync'));

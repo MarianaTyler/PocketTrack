@@ -39,4 +39,16 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Vibración al agregar, editar y eliminar gastos (@capacitor/haptics) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Geolocalización (@capacitor/geolocation).
+         FINE = ubicación precisa (GPS); COARSE = aproximada.
+         En Android 12+ la persona elige cuál dar en el diálogo del sistema. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- El GPS no es obligatorio: la app se puede instalar en equipos sin él -->
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 </manifest>

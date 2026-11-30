@@ -16,6 +16,7 @@ import { CategoryRepository } from '../services/category.repository';
 import { ExpenseSqliteRepository, LocalPage, SqliteSyncReport } from '../services/expense-sqlite.repository';
 import { UiFeedbackService } from '../services/ui-feedback.service';
 import { Category, Expense, PaymentMethod } from '../models';
+import { localDate } from '../utils/date';
 
 type Row = LocalPage['items'][number];
 
@@ -189,7 +190,7 @@ export class ExpensesTablePage implements OnDestroy {
       amount: null as number | null,
       category_id: null as number | null,
       payment_method: 'efectivo' as PaymentMethod,
-      date: new Date().toLocaleDateString('en-CA'), // YYYY-MM-DD local
+      date: localDate(), // YYYY-MM-DD local (utils/date.ts)
       note: '',
     };
   }

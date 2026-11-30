@@ -31,6 +31,11 @@ const routes: Routes = [
         loadChildren: () => import('../expenses-table/expenses-table.module').then((m) => m.ExpensesTablePageModule),
       },
       {
+        path: 'mapa',
+        canActivate: [AuthGuard],
+        loadChildren: () => import('../map/map.module').then((m) => m.MapPageModule),
+      },
+      {
         path: 'tab3',
         canActivate: [AuthGuard],
         loadChildren: () => import('../tab3/tab3.module').then((m) => m.Tab3PageModule),

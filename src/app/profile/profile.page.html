@@ -93,6 +93,12 @@
         {{ saving ? 'Guardando...' : 'Guardar cambios' }}
       </ion-button>
 
+      <app-context-panel></app-context-panel>
+
+      <ion-button expand="block" fill="outline" color="primary" (click)="testVibration()">
+        Probar vibración
+      </ion-button>
+
       <ion-button expand="block" fill="clear" class="delete-btn" (click)="confirmDelete()">
         Eliminar perfil
       </ion-button>

@@ -1,0 +1,21 @@
+FAIL T01 Fecha local de un gasto capturado a las 21:57 (UTC-6) ->  esperado "2026-11-19", obtenido "2026-11-20"
+FAIL T02 Mes en curso para "Gastos del mes" el 31 a las 20:00 ->  esperado "2026-10", obtenido "2026-11"
+FAIL T03 Sincronización: gasto agregado mientras otro se está enviando -> en el servidor: esperado ["A","B"], obtenido ["A"]
+PASS T04 Sincronización: un mismo cambio no se envía dos veces
+PASS T05 Sin conexión: el gasto queda en cola y se envía al reconectar
+FAIL T06 Sincronización: gasto editado mientras se enviaba su alta -> update enviado: esperado [[1000,99]], obtenido []
+FAIL T07 Sincronización: gasto borrado mientras se enviaba su alta -> delete enviado: esperado [1000], obtenido []
+PASS T08 Geocerca: gasto 319 (cafetería) dentro de "Unipoli"
+PASS T09 Geocerca: gasto 316 dentro de "Zona Centro"
+PASS T10 Geocerca: punto lejano fuera de ambas
+PASS T11 Regla R1: dentro de zona con Wi-Fi
+PASS T12 Regla R2: sin conexión
+PASS T13 Regla R3: datos móviles
+PASS T14 Regla R4: 23:00 fuera de zonas
+PASS T15 Error de red se marca como isNetwork
+PASS T16 Error 422 usa el mensaje de la API
+PASS T17 IP escrita en el login se convierte en URL de la API
+FAIL T18 Sesión dañada en el almacenamiento no rompe la app -> Expected property name or '}' in JSON at position 1 (line 1 column 2)
+FAIL T19 Geocercas: al cambiar de usuario no se usan las del anterior -> usuario 10: esperado "outside", obtenido "inside"
+
+12/19 pasaron

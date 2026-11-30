@@ -66,3 +66,20 @@
 .banner { border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600; }
 .banner.ok  { background: #eafaf0; color: #1e8f4e; }
 .banner.err { background: #fdecec; color: #c0392b; }
+
+/* ---- Ubicación del gasto ---- */
+.loc-head { display: flex; align-items: center; justify-content: space-between; }
+.loc-head ion-toggle { --track-background-checked: #27ae60; }
+.loc-card { background: #f1f3f7; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.loc-text { margin: 0; font-size: 13px; color: #56606b; }
+.loc-row { display: flex; align-items: center; gap: 10px; }
+.loc-row ion-spinner { color: #27ae60; width: 20px; height: 20px; }
+.coords { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.coords > div { background: #fff; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; }
+.coords .k { font-size: 11px; font-weight: 700; color: #8a949e; text-transform: uppercase; }
+.coords .v { font-size: 15px; font-weight: 700; color: #1f2d3d; font-variant-numeric: tabular-nums; }
+.loc-meta { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #56606b; flex-wrap: wrap; }
+.loc-meta ion-icon { color: #27ae60; }
+.chip-approx { background: #fff4e0; color: #b9770e; border-radius: 6px; padding: 1px 6px; font-weight: 700; }
+.loc-error { display: flex; gap: 8px; font-size: 13px; color: #c0392b; line-height: 1.35; }
+.loc-error ion-icon { flex: none; margin-top: 2px; }

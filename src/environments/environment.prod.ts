@@ -5,6 +5,9 @@ export const environment = {
   // Endpoint GraphQL (Node.js, carpeta server/). Si en el login se
   // configuró otra IP, la app usa http://<esa IP>:4000/graphql.
   graphqlUrl: 'http://192.168.1.167:4000/graphql',
+  // Servicio de mapas en Python con leafmap (carpeta geo-map/).
+  // Si en el login se configuró otra IP, la app usa http://<esa IP>:8000.
+  mapUrl: 'http://192.168.1.167:8000',
   // Licencia de PhotoEditor SDK (img.ly). Vacía = funciona con marca de agua.
   // Pega aquí el contenido del archivo license.json como string.
   photoEditorLicense: '',

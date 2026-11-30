@@ -28,6 +28,10 @@ type PendingOp =
   | { op: 'update'; id: number; data: Partial<NewExpense> }
   | { op: 'delete'; id: number };
 
+// Dos operaciones de la cola son la misma (la cola se guarda como JSON,
+// así que se comparan por contenido y no por referencia)
+const sameOp = (a: PendingOp, b: PendingOp) => JSON.stringify(a) === JSON.stringify(b);
+
 // Resultado de una sincronización con la API
 export interface SyncReport {
   synced: number;      // cambios que la API aceptó
@@ -59,6 +63,27 @@ export class ExpenseRepository {
   // cambio y crearía gastos duplicados en la base.
   private syncing: Promise<SyncReport> | null = null;
 
+  // Candado de almacenamiento: cada "leer → cambiar → guardar" de la
+  // caché o de la cola se hace completo, uno a la vez. Sin esto, dos
+  // operaciones podían leer la misma copia y la segunda en guardar
+  // borraba lo que había escrito la primera (error E02).
+  private storageLock: Promise<unknown> = Promise.resolve();
+  // Ids temporales siempre distintos. Antes era -Date.now(), pero dos
+  // gastos guardados en el mismo milisegundo (en Windows el reloj puede
+  // repetir el valor) recibían el mismo id y el segundo se trataba como
+  // una edición del primero: solo llegaba uno al servidor.
+  private lastTempId = 0;
+  private nextTempId(): number {
+    this.lastTempId = Math.min(-Date.now(), this.lastTempId - 1);
+    return this.lastTempId;
+  }
+
+  private exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.storageLock.then(fn, fn);
+    this.storageLock = run.catch(() => undefined);
+    return run;
+  }
+
   constructor(
     private api: ExpenseService,
     private storage: StorageService,
@@ -85,9 +110,11 @@ export class ExpenseRepository {
     } else {
       try {
         const server = await this.api.getExpenses(userId); // fuente de verdad
-        const cache = await this.getCache();
-        const otherUsers = cache.filter((e) => e.user_id !== userId);
-        await this.setCache([...otherUsers, ...server]);
+        await this.exclusive(async () => {
+          const cache = await this.getCache();
+          const otherUsers = cache.filter((e) => e.user_id !== userId);
+          await this.setCache([...otherUsers, ...server]);
+        });
         await this.markSynced();
         source = 'server';
       } catch (err) {
@@ -110,7 +137,7 @@ export class ExpenseRepository {
 
   // ---------- Alta ----------
   async add(data: NewExpense): Promise<SyncReport> {
-    const tempId = -Date.now(); // id temporal (negativo) hasta que la API dé el real
+    const tempId = this.nextTempId(); // id temporal (negativo) hasta que la API dé el real
     const temp: Expense = {
       id: tempId,
       user_id: data.user_id,
@@ -121,54 +148,62 @@ export class ExpenseRepository {
       payment_method: data.payment_method,
       date: data.date,
       created_at: new Date().toISOString(),
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null,
     };
 
-    const cache = await this.getCache();
-    await this.setCache([...cache, temp]);
+    await this.exclusive(async () => {
+      const cache = await this.getCache();
+      await this.setCache([...cache, temp]);
 
-    const outbox = await this.getOutbox();
-    outbox.push({ op: 'create', tempId, data });
-    await this.setOutbox(outbox);
+      const outbox = await this.getOutbox();
+      outbox.push({ op: 'create', tempId, data });
+      await this.setOutbox(outbox);
+    });
 
     return this.flush();
   }
 
   // ---------- Modificación ----------
   async update(id: number, changes: Partial<NewExpense>): Promise<SyncReport> {
-    const cache = await this.getCache();
-    await this.setCache(cache.map((e) => (e.id === id ? { ...e, ...changes } : e)));
+    await this.exclusive(async () => {
+      const cache = await this.getCache();
+      await this.setCache(cache.map((e) => (e.id === id ? { ...e, ...changes } : e)));
 
-    const outbox = await this.getOutbox();
-    if (id < 0) {
-      // Aún no existe en el servidor: se edita el "create" pendiente
-      for (const op of outbox) {
-        if (op.op === 'create' && op.tempId === id) {
-          op.data = { ...op.data, ...changes } as NewExpense;
+      const outbox = await this.getOutbox();
+      if (id < 0) {
+        // Aún no existe en el servidor: se edita el "create" pendiente
+        for (const op of outbox) {
+          if (op.op === 'create' && op.tempId === id) {
+            op.data = { ...op.data, ...changes } as NewExpense;
+          }
         }
+      } else {
+        outbox.push({ op: 'update', id, data: changes });
       }
-    } else {
-      outbox.push({ op: 'update', id, data: changes });
-    }
-    await this.setOutbox(outbox);
+      await this.setOutbox(outbox);
+    });
 
     return this.flush();
   }
 
   // ---------- Eliminación ----------
   async remove(id: number): Promise<SyncReport> {
-    const cache = await this.getCache();
-    await this.setCache(cache.filter((e) => e.id !== id));
+    await this.exclusive(async () => {
+      const cache = await this.getCache();
+      await this.setCache(cache.filter((e) => e.id !== id));
 
-    let outbox = await this.getOutbox();
-    if (id < 0) {
-      // Solo existía localmente: se descarta su "create" pendiente
-      outbox = outbox.filter((op) => !(op.op === 'create' && op.tempId === id));
-    } else {
-      // Se quitan ediciones pendientes de ese id y se encola el borrado
-      outbox = outbox.filter((op) => !(op.op === 'update' && op.id === id));
-      outbox.push({ op: 'delete', id });
-    }
-    await this.setOutbox(outbox);
+      let outbox = await this.getOutbox();
+      if (id < 0) {
+        // Solo existía localmente: se descarta su "create" pendiente
+        outbox = outbox.filter((op) => !(op.op === 'create' && op.tempId === id));
+      } else {
+        // Se quitan ediciones pendientes de ese id y se encola el borrado
+        outbox = outbox.filter((op) => !(op.op === 'update' && op.id === id));
+        outbox.push({ op: 'delete', id });
+      }
+      await this.setOutbox(outbox);
+    });
 
     return this.flush();
   }
@@ -177,9 +212,13 @@ export class ExpenseRepository {
   // flush() usa el candado (this.syncing) para que dos llamadas casi
   // simultáneas NO reenvíen el mismo cambio: la segunda espera a la
   // primera en vez de volver a subirlo (evita gastos duplicados).
+  //
+  // Si mientras corre se encoló algo NUEVO (p. ej. se guardó otro gasto),
+  // al terminar se hace otra vuelta para enviarlo también; antes ese
+  // cambio esperaba hasta la siguiente sincronización.
   async flush(): Promise<SyncReport> {
-    if (this.syncing) {
-      return this.syncing; // ya hay una sincronización en curso: reutilizarla
+    while (this.syncing) {
+      await this.syncing.catch(() => undefined); // esperar la vuelta en curso
     }
     this.syncing = this.doFlush();
     try {
@@ -190,7 +229,7 @@ export class ExpenseRepository {
   }
 
   private async doFlush(): Promise<SyncReport> {
-    let outbox = await this.getOutbox();
+    const outbox = await this.exclusive(() => this.getOutbox());
 
     if (!this.connection.isOnline()) {
       return { synced: 0, errors: [], pending: outbox.length, offline: true };
@@ -199,7 +238,8 @@ export class ExpenseRepository {
       return { synced: 0, errors: [], pending: 0, offline: false };
     }
 
-    let cache = await this.getCache();
+    const idMap = new Map<number, Expense>();   // id temporal -> gasto creado
+    const rejectedTemp = new Set<number>();      // altas rechazadas por la API
     const remaining: PendingOp[] = [];
     const errors: string[] = [];
     let synced = 0;
@@ -209,7 +249,7 @@ export class ExpenseRepository {
       try {
         if (op.op === 'create') {
           const created = await this.api.createExpense(op.data);
-          cache = cache.map((e) => (e.id === op.tempId ? created : e)); // temp -> id real
+          idMap.set(op.tempId, created); // temp -> id real
         } else if (op.op === 'update') {
           await this.api.updateExpense(op.id, op.data);
         } else if (op.op === 'delete') {
@@ -236,17 +276,58 @@ export class ExpenseRepository {
         // se descarta y se revierte lo hecho en la caché local.
         errors.push(e.message);
         if (op.op === 'create') {
-          cache = cache.filter((x) => x.id !== op.tempId);
+          rejectedTemp.add(op.tempId);
         }
         // update/delete: la próxima lectura (GET) restaura la caché
         // con la versión real del servidor.
       }
     }
 
-    await this.setCache(cache);
-    await this.setOutbox(remaining);
+    // Durante los `await` de arriba la persona pudo agregar, editar o
+    // borrar gastos. Por eso NO se escribe la copia vieja: se vuelve a
+    // leer lo guardado y solo se aplican los cambios de esta vuelta.
+    // (Antes: setCache(cache) y setOutbox(remaining) pisaban lo nuevo
+    // y el gasto agregado a media sincronización se perdía.)
+    // Todo este bloque va con el candado de almacenamiento para que un
+    // add/update/remove no escriba en medio de la lectura y la escritura.
+    let finalOutbox: PendingOp[] = [];
+    await this.exclusive(async () => {
+      const latestOutbox = await this.getOutbox();
+      const latestCache = await this.getCache();
+
+      // Lo que se encoló durante esta vuelta = cola actual menos lo enviado
+      const added = [...latestOutbox];
+      for (const sent of outbox) {
+        const i = added.findIndex((op) => sameOp(op, sent));
+        if (i >= 0) added.splice(i, 1);
+      }
+      // Un alta que ya llegó al servidor pero se editó o borró mientras
+      // viajaba: se convierte en update/delete sobre el id real (si no,
+      // se volvería a crear y quedaría duplicada).
+      const extra: PendingOp[] = [];
+      const fixed = added.flatMap((op): PendingOp[] => {
+        if (op.op === 'create' && idMap.has(op.tempId)) {
+          return [{ op: 'update', id: idMap.get(op.tempId)!.id, data: op.data }];
+        }
+        return [op];
+      });
+      for (const [tempId, created] of idMap) {
+        const stillLocal = latestCache.some((e) => e.id === tempId);
+        const stillQueued = latestOutbox.some((op) => op.op === 'create' && op.tempId === tempId);
+        if (!stillLocal && !stillQueued) extra.push({ op: 'delete', id: created.id });
+      }
+      finalOutbox = [...remaining, ...fixed, ...extra];
+      await this.setOutbox(finalOutbox);
+
+      await this.setCache(latestCache
+        .filter((e) => !rejectedTemp.has(e.id))
+        .map((e) => (idMap.has(e.id) ? { ...e, id: idMap.get(e.id)!.id, created_at: idMap.get(e.id)!.created_at } : e)));
+    });
+
     if (synced > 0) await this.markSynced();
 
+    // pending = lo que falló por red en ESTA vuelta (lo agregado durante
+    // la vuelta lo envía la siguiente llamada a flush)
     return { synced, errors, pending: remaining.length, offline };
   }
 

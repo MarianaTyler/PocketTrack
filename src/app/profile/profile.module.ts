@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { IonicSharedModule } from '../ionic.shared.module';
 import { ProfilePage } from './profile.page';
+import { ContextPanelComponent } from './context-panel/context-panel.component';
 
 @NgModule({
   imports: [
@@ -12,6 +13,6 @@ import { ProfilePage } from './profile.page';
     IonicSharedModule,
     RouterModule.forChild([{ path: '', component: ProfilePage }]),
   ],
-  declarations: [ProfilePage],
+  declarations: [ProfilePage, ContextPanelComponent],
 })
 export class ProfilePageModule {}

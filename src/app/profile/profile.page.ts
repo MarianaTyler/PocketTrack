@@ -15,6 +15,7 @@ import { AuthService } from '../services/auth.service';
 import { ProfileService, ProfileUpdate } from '../services/profile.service';
 import { StorageService } from '../services/storage.service';
 import { BleShareService, MetaPayload, FoundDevice } from '../services/ble-share.service';
+import { SaveFeedbackService } from '../services/save-feedback.service';
 
 @Component({
   selector: 'app-profile',
@@ -60,6 +61,7 @@ export class ProfilePage implements OnInit {
     private alertCtrl: AlertController,
     private cdr: ChangeDetectorRef,
     private bleShare: BleShareService,
+    private feedback: SaveFeedbackService,
   ) {
     addIcons({
       cameraOutline, chevronDownOutline, chevronUpOutline,
@@ -83,6 +85,11 @@ export class ProfilePage implements OnInit {
   // ============================================================
 
   // Nombre del archivo por usuario (así cada cuenta tiene su foto)
+  // Prueba del motor de vibración (Haptics.vibrate, 150 ms)
+  testVibration(): void {
+    void this.feedback.testVibration();
+  }
+
   private photoFileName(): string {
     const id = this.auth.getUser()?.id;
     return id ? `profile_${id}.jpg` : 'profile.jpg';

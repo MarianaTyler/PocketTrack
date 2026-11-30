@@ -1,0 +1,30 @@
+<section class="ctx-card">
+  <div class="ctx-head">
+    <h3><ion-icon name="git-branch-outline"></ion-icon> Reglas de contexto</h3>
+    <ion-button size="small" fill="clear" (click)="refresh()" [disabled]="refreshing()">
+      <ion-spinner *ngIf="refreshing()" name="crescent"></ion-spinner>
+      <ion-icon *ngIf="!refreshing()" slot="icon-only" name="refresh-outline"></ion-icon>
+    </ion-button>
+  </div>
+
+  <!-- Variables de contexto -->
+  <div class="vars">
+    <div class="var" *ngFor="let v of vars()">
+      <ion-icon [name]="v.icon"></ion-icon>
+      <span class="k">{{ v.name }}</span>
+      <span class="v">{{ v.value }}</span>
+    </div>
+  </div>
+
+  <!-- Reglas: activa (verde) / inactiva (gris) -->
+  <ul class="rules">
+    <li *ngFor="let r of evaluated()" [class.on]="r.on">
+      <span class="badge">{{ r.id }}</span>
+      <div>
+        <strong>{{ r.name }} <em>{{ r.on ? 'Activa' : 'Inactiva' }}</em></strong>
+        <small>Si: {{ r.condition }}</small>
+        <small>Entonces: {{ r.effect }}</small>
+      </div>
+    </li>
+  </ul>
+</section>

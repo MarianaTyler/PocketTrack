@@ -14,7 +14,7 @@
 //  sincronización) reaccionen en el momento en que vuelve la red.
 // ============================================================
 import { Injectable, signal } from '@angular/core';
-import { Network } from '@capacitor/network';
+import { Network, ConnectionType } from '@capacitor/network';
 
 export type ConnStatus = 'online' | 'offline' | 'back';
 
@@ -22,6 +22,9 @@ export type ConnStatus = 'online' | 'offline' | 'back';
 export class ConnectionService {
   // signal: en modo zoneless, la vista se actualiza sola al cambiarlo
   readonly status = signal<ConnStatus>('online');
+  // Tipo de conexión: 'wifi' | 'cellular' | 'none' | 'unknown'
+  // (lo usan las reglas de contexto, p. ej. ahorro de datos)
+  readonly type = signal<ConnectionType>('unknown');
 
   // Estado actual (lo usa el repositorio para decidir si sincroniza)
   private connected = true;
@@ -38,12 +41,17 @@ export class ConnectionService {
     try {
       const s = await Network.getStatus();
       this.connected = s.connected;
+      this.type.set(s.connected ? s.connectionType : 'none');
       this.status.set(s.connected ? 'online' : 'offline');
 
       // Escucha los cambios de red (confiable en Android/iOS y web)
       Network.addListener('networkStatusChange', (st) => {
+        // El tipo puede cambiar sin perder la conexión (Wi-Fi -> datos)
+        this.type.set(st.connected ? st.connectionType : 'none');
         if (st.connected) {
-          this.goBackOnline();
+          // Si ya estaba conectado (solo cambió de Wi-Fi a datos), no se
+          // muestra "De vuelta en línea"
+          if (!this.connected) this.goBackOnline();
         } else {
           this.goOffline();
         }
@@ -52,8 +60,9 @@ export class ConnectionService {
       // Respaldo para navegador si el plugin no estuviera disponible
       this.connected = navigator.onLine;
       this.status.set(navigator.onLine ? 'online' : 'offline');
+      this.type.set(navigator.onLine ? 'unknown' : 'none');
       window.addEventListener('offline', () => this.goOffline());
-      window.addEventListener('online', () => this.goBackOnline());
+      window.addEventListener('online', () => { this.type.set('unknown'); this.goBackOnline(); });
     }
   }
 
@@ -71,6 +80,7 @@ export class ConnectionService {
 
   private goOffline(): void {
     this.connected = false;
+    this.type.set('none');
     if (this.backTimer) {
       clearTimeout(this.backTimer);
       this.backTimer = null;

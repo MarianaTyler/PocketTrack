@@ -31,6 +31,7 @@ import {
   IonTextarea,
   IonTitle,
   IonToolbar,
+  IonToggle,
 } from '@ionic/angular';
 
 const IONIC_COMPONENTS = [
@@ -58,6 +59,7 @@ const IONIC_COMPONENTS = [
   IonTextarea,
   IonTitle,
   IonToolbar,
+  IonToggle,
 ];
 
 @NgModule({

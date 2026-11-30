@@ -15,6 +15,9 @@ export interface Expense {
   payment_method: PaymentMethod;
   date: string;       
   created_at: string;  
+  // Ubicación donde se registró el gasto (null si no se obtuvo)
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 // Datos para CREAR un gasto (POST)
@@ -26,4 +29,6 @@ export interface NewExpense {
   note?: string | null;
   payment_method: PaymentMethod;
   date: string;
+  latitude?: number | null;
+  longitude?: number | null;
 }

@@ -11,6 +11,33 @@
   <div class="page">
     <div class="form-card">
 
+      <!-- Regla R2: modo sin conexión -->
+      <div class="rule-card offline" *ngIf="rules.isActive('R2')">
+        <ion-icon name="cloud-offline-outline"></ion-icon>
+        <div>
+          <strong>Modo sin conexión</strong>
+          <small>El gasto se guardará en el teléfono y se enviará al reconectar.</small>
+        </div>
+      </div>
+
+      <!-- Regla R1: gasto rápido en zona -->
+      <div class="rule-card zone" *ngIf="rules.isActive('R1') && zoneSummary"
+           [style.borderColor]="zoneSummary.color">
+        <ion-icon name="flash-outline" [style.color]="zoneSummary.color"></ion-icon>
+        <div class="zone-body">
+          <strong>Estás en {{ zoneSummary.name }}</strong>
+          <small>Llevas {{ zoneSummary.month_total | currency:'MXN':'symbol-narrow':'1.2-2' }} aquí en
+            {{ monthName(zoneSummary.month) }} ({{ zoneSummary.month_count }} gasto(s))</small>
+          <div class="chips" *ngIf="zoneSummary.frequent.length">
+            <button type="button" class="chip" *ngFor="let f of zoneSummary.frequent" (click)="useFrequent(f)">
+              {{ f.description }} · {{ f.amount | currency:'MXN':'symbol-narrow':'1.0-2' }}
+              <span *ngIf="f.times > 1">×{{ f.times }}</span>
+            </button>
+          </div>
+          <small *ngIf="!zoneSummary.frequent.length">Aún no hay gastos en esta zona para repetir.</small>
+        </div>
+      </div>
+
       <div class="banner"
            *ngIf="message"
            [class.ok]="messageType === 'success'"
@@ -58,6 +85,61 @@
         <span class="field-label">Nota (opcional)</span>
         <ion-textarea class="pt-input" rows="3" placeholder="Algún detalle..."
                       [(ngModel)]="form.note" name="note"></ion-textarea>
+      </div>
+
+      <!-- ===== Ubicación del gasto (geolocalización) ===== -->
+      <div class="field">
+        <div class="loc-head">
+          <span class="field-label">Ubicación del gasto</span>
+          <ion-toggle [(ngModel)]="useLocation" name="useLocation" (ionChange)="onToggleLocation()"
+                      aria-label="Guardar ubicación"></ion-toggle>
+        </div>
+
+        <div class="loc-card" *ngIf="useLocation">
+          <!-- Sin leer todavía: el permiso se pide al tocar el botón -->
+          <ng-container *ngIf="locState === 'idle'">
+            <p class="loc-text">Guarda dónde hiciste este gasto para verlo en el mapa.</p>
+            <ion-button size="small" fill="outline" (click)="locate()">
+              <ion-icon slot="start" name="locate-outline"></ion-icon>
+              Usar mi ubicación
+            </ion-button>
+          </ng-container>
+
+          <!-- Obteniendo coordenadas -->
+          <div class="loc-row" *ngIf="locState === 'locating'">
+            <ion-spinner name="crescent"></ion-spinner>
+            <span class="loc-text">Obteniendo tu ubicación…</span>
+          </div>
+
+          <!-- Coordenadas obtenidas -->
+          <ng-container *ngIf="locState === 'ok' && fix">
+            <div class="coords">
+              <div><span class="k">Latitud</span><span class="v">{{ fix.latitude | number:'1.6-6' }}</span></div>
+              <div><span class="k">Longitud</span><span class="v">{{ fix.longitude | number:'1.6-6' }}</span></div>
+            </div>
+            <div class="loc-meta">
+              <ion-icon name="location-outline"></ion-icon>
+              Precisión ±{{ fix.accuracy }} m · {{ fixAge() }}
+              <span class="chip-approx" *ngIf="fix.approximate">Aproximada</span>
+            </div>
+            <ion-button size="small" fill="clear" (click)="locate()">
+              <ion-icon slot="start" name="refresh-outline"></ion-icon>
+              Actualizar
+            </ion-button>
+          </ng-container>
+
+          <!-- Error o permiso rechazado -->
+          <ng-container *ngIf="locState === 'error' && locError">
+            <div class="loc-error">
+              <ion-icon name="warning-outline"></ion-icon>
+              <span>{{ locError.message }}</span>
+            </div>
+            <ion-button size="small" fill="outline" (click)="locate()">
+              <ion-icon slot="start" name="refresh-outline"></ion-icon>
+              Reintentar
+            </ion-button>
+          </ng-container>
+        </div>
       </div>
 
       <ion-button expand="block" color="primary" class="save-btn" (click)="save()" [disabled]="saving">
