@@ -6,11 +6,7 @@ Versión **3.0** · Proyecto académico · Autora: **Mariana Andrade**
 
 Ionic 9 · Angular 22 (NgModules) · TypeScript · Capacitor 8 · PHP + MySQL · GraphQL (Node.js) · Python + leafmap
 
-| | |
-|---|---|
-| 📦 **APK** | [ pega aquí el enlace de Drive ] |
-| 🎬 **Video demostrativo** | [ pega aquí el enlace del video ] |
-| 📂 **Repositorio** | https://github.com/MarianaTyler/PocketTrack |
+
 
 ---
 
